@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>전국공무원노동조합 동작구지부 테트리스</title>
+  <style>
+    :root {
+      --bg-1: #f5efe2;
+      --bg-2: #d4e4d7;
+      --ink: #132a1f;
+      --panel: rgba(255, 252, 245, 0.8);
+      --line: rgba(19, 42, 31, 0.12);
+      --accent: #163b73;
+      --accent-2: #53b6eb;
+      --danger: #b13a45;
+      --shadow: 0 18px 48px rgba(19, 42, 31, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(240, 127, 53, 0.18), transparent 32%),
+        radial-gradient(circle at bottom right, rgba(28, 109, 76, 0.22), transparent 38%),
+        linear-gradient(145deg, var(--bg-1), var(--bg-2));
+    }
+
+    body {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .app {
+      width: min(100%, 1100px);
+      min-height: calc(100vh - 32px);
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) minmax(230px, 320px);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .stage-shell,
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+    }
+
+    .stage-shell {
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: clamp(1.4rem, 2.4vw, 2.2rem);
+      line-height: 1.1;
+      letter-spacing: -0.04em;
+    }
+
+    .title-wrap p {
+      margin: 6px 0 0;
+      font-size: 0.95rem;
+      opacity: 0.8;
+    }
+
+    .pill {
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(28, 109, 76, 0.1);
+      border: 1px solid rgba(28, 109, 76, 0.16);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .mobile-hud,
+    .mobile-game-row,
+    .mobile-queue-panel,
+    .mobile-queue-list,
+    .mobile-queue-item,
+    .mobile-mini-actions,
+    .mobile-bottom-controls {
+      display: none;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      flex: 1;
+      min-height: clamp(340px, 48vh, 520px);
+      max-height: min(68vh, 720px);
+      aspect-ratio: 10 / 11;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(19, 42, 31, 0.1);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.2)),
+        linear-gradient(180deg, rgba(28, 109, 76, 0.06), rgba(240, 127, 53, 0.05));
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(245, 239, 226, 0.18);
+      pointer-events: none;
+      transition: opacity 180ms ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+    }
+
+    .overlay-card {
+      width: min(100%, 420px);
+      background: rgba(255, 250, 242, 0.92);
+      border: 1px solid rgba(19, 42, 31, 0.12);
+      border-radius: 24px;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 18px 44px rgba(19, 42, 31, 0.14);
+    }
+
+    .overlay-card h2 {
+      margin: 0 0 8px;
+      font-size: clamp(1.3rem, 3vw, 1.8rem);
+    }
+
+    .overlay-card p {
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      padding: 18px;
+      gap: 14px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-card,
+    .mini-card,
+    .controls,
+    .touch-panel {
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.55);
+      padding: 14px;
+    }
+
+    .stat-card strong,
+    .mini-card strong {
+      display: block;
+      font-size: 0.82rem;
+      opacity: 0.75;
+      margin-bottom: 6px;
+    }
+
+    .stat-card span,
+    .mini-card span {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    #nextCanvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: block;
+      margin-top: 10px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(28, 109, 76, 0.08), rgba(240, 127, 53, 0.08));
+    }
+
+    .button-row,
+    .touch-grid {
+      display: grid;
+      gap: 10px;
+    }
+
+    .button-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    button {
+      border: 0;
+      border-radius: 16px;
+      padding: 12px 14px;
+      font: inherit;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), #2e8b60);
+      cursor: pointer;
+      transition: transform 140ms ease, filter 140ms ease;
+      box-shadow: 0 10px 24px rgba(28, 109, 76, 0.22);
+      touch-action: manipulation;
+    }
+
+    button.secondary {
+      background: linear-gradient(135deg, var(--accent-2), #86d8ff);
+      box-shadow: 0 10px 24px rgba(83, 182, 235, 0.22);
+    }
+
+    button.ghost {
+      background: linear-gradient(135deg, var(--danger), #d55b64);
+      box-shadow: 0 10px 24px rgba(177, 58, 69, 0.2);
+    }
+
+    button.alt {
+      background: linear-gradient(135deg, #6d4bb8, #8a69db);
+      box-shadow: 0 10px 24px rgba(109, 75, 184, 0.24);
+    }
+
+    button:active {
+      transform: translateY(1px) scale(0.99);
+      filter: saturate(0.96);
+    }
+
+    .controls p,
+    .touch-panel p {
+      margin: 0;
+      line-height: 1.55;
+      font-size: 0.92rem;
+    }
+
+    .touch-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        ". rotate ."
+        "left down right"
+        "drop drop hold";
+    }
+
+    .touch-grid button[data-action="rotate"] { grid-area: rotate; }
+    .touch-grid button[data-action="left"] { grid-area: left; }
+    .touch-grid button[data-action="down"] { grid-area: down; }
+    .touch-grid button[data-action="right"] { grid-area: right; }
+    .touch-grid button[data-action="drop"] { grid-area: drop; }
+    .touch-grid button[data-action="hold"] { grid-area: hold; }
+
+    .footer-note {
+      font-size: 0.82rem;
+      opacity: 0.76;
+      line-height: 1.45;
+    }
+
+    .leaderboard-panel {
+      margin-top: 12px;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.62);
+      padding: 14px;
+    }
+
+    .leaderboard-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .leaderboard-head h3 {
+      margin: 0;
+      font-size: 0.98rem;
+    }
+
+    .leaderboard-note {
+      font-size: 0.72rem;
+      opacity: 0.72;
+    }
+
+    .leaderboard-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .leaderboard-form input {
+      width: 100%;
+      border: 1px solid rgba(19, 42, 31, 0.14);
+      border-radius: 12px;
+      padding: 11px 12px;
+      font: inherit;
+      background: rgba(255, 255, 255, 0.88);
+      color: var(--ink);
+    }
+
+    .leaderboard-status {
+      min-height: 1.2em;
+      margin: 0 0 10px;
+      font-size: 0.74rem;
+      color: #8b3a46;
+    }
+
+    .leaderboard-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .leaderboard-item {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(245, 250, 255, 0.82);
+      border: 1px solid rgba(22, 59, 115, 0.08);
+    }
+
+    .leaderboard-rank {
+      font-weight: 800;
+      color: #173f78;
+    }
+
+    .leaderboard-name {
+      min-width: 0;
+      font-weight: 700;
+    }
+
+    .leaderboard-badge {
+      margin-left: 6px;
+      color: #b13a45;
+      font-size: 0.76rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .leaderboard-score {
+      font-weight: 800;
+      color: #173f78;
+    }
+
+    @media (max-width: 900px) {
+      body {
+        padding: 12px;
+      }
+
+      .app {
+        min-height: auto;
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      .stage-shell {
+        order: 1;
+      }
+
+      .panel {
+        order: 2;
+      }
+
+      .canvas-wrap {
+        min-height: clamp(360px, 52vh, 560px);
+        max-height: min(66vh, 620px);
+        aspect-ratio: 10 / 15.5;
+      }
+
+      .mobile-game-row,
+      .mobile-bottom-controls {
+        display: grid;
+      }
+
+      .mobile-game-row {
+        grid-template-columns: 82px minmax(0, 1fr);
+        gap: 8px;
+        margin-bottom: 10px;
+        align-items: stretch;
+      }
+
+      .mobile-queue-panel,
+      .mobile-bottom-controls,
+      .mobile-score-chip {
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.58);
+      }
+
+      .mobile-queue-panel {
+        display: grid;
+        grid-template-rows: auto 1fr auto auto;
+        gap: 8px;
+        padding: 8px;
+      }
+
+      .mobile-queue-panel strong,
+      .mobile-score-chip strong {
+        display: block;
+        font-size: 0.76rem;
+        opacity: 0.74;
+        margin-bottom: 4px;
+      }
+
+      .mobile-queue-list {
+        display: grid;
+        gap: 6px;
+      }
+
+      .mobile-queue-item {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        border-radius: 12px;
+        background: linear-gradient(180deg, rgba(28, 109, 76, 0.08), rgba(240, 127, 53, 0.08));
+      }
+
+      .mobile-bottom-controls {
+        gap: 8px;
+        margin-top: 8px;
+        padding: 10px;
+      }
+
+      .mobile-mini-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .mobile-bottom-controls button {
+        min-height: 38px;
+        padding: 8px 8px;
+        border-radius: 14px;
+        font-size: 0.8rem;
+        box-shadow: 0 8px 18px rgba(19, 42, 31, 0.14);
+      }
+
+      .mobile-bottom-controls .touch-grid {
+        gap: 6px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-areas:
+          "left rotate right"
+          "start drop pause";
+      }
+
+      .mobile-score-chip {
+        padding: 6px 8px;
+        text-align: center;
+      }
+
+      .mobile-rotate-alt {
+        grid-area: rotate;
+      }
+
+      .mobile-left-arrow { grid-area: left; }
+      .mobile-right-arrow { grid-area: right; }
+      .mobile-start-inline { grid-area: start; }
+      .mobile-pause-inline { grid-area: pause; }
+      .mobile-drop-inline { grid-area: drop; }
+
+      .mobile-score-chip span {
+        display: block;
+        font-size: 0.96rem;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+      }
+
+      .leaderboard-panel {
+        margin-top: 10px;
+        padding: 10px;
+        border-radius: 16px;
+      }
+
+      .leaderboard-form {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      .panel {
+        display: none;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .stage-shell,
+      .panel {
+        border-radius: 22px;
+      }
+
+      .banner {
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .title-wrap h1 {
+        font-size: clamp(0.98rem, 4.4vw, 1.24rem);
+        line-height: 1.05;
+      }
+
+      .title-wrap p {
+        margin-top: 4px;
+        font-size: 0.72rem;
+      }
+
+      .pill {
+        padding: 6px 10px;
+        font-size: 0.74rem;
+      }
+
+      .stage-shell,
+      .panel {
+        padding: 12px;
+      }
+
+      .mobile-game-row {
+        grid-template-columns: 64px minmax(0, 1fr);
+        gap: 5px;
+        margin-bottom: 6px;
+      }
+
+      .canvas-wrap {
+        min-height: clamp(340px, 48vh, 460px);
+        max-height: 56vh;
+        aspect-ratio: 10 / 15.5;
+      }
+
+      .mobile-queue-panel,
+      .mobile-bottom-controls {
+        border-radius: 12px;
+      }
+
+      .mobile-queue-panel {
+        gap: 5px;
+        padding: 6px;
+      }
+
+      .mobile-queue-panel strong {
+        font-size: 0.62rem;
+        margin-bottom: 1px;
+      }
+
+      .mobile-queue-list {
+        gap: 4px;
+      }
+
+      .mobile-mini-actions,
+      .mobile-bottom-controls .touch-grid {
+        gap: 5px;
+      }
+
+      .mobile-bottom-controls {
+        gap: 6px;
+        margin-top: 6px;
+        padding: 8px;
+      }
+
+      .mobile-bottom-controls button {
+        min-height: 30px;
+        padding: 5px 6px;
+        border-radius: 10px;
+        font-size: 0.64rem;
+        font-weight: 700;
+      }
+
+      .mobile-score-chip {
+        padding: 5px 6px;
+      }
+
+      .mobile-score-chip strong {
+        font-size: 0.58rem;
+        margin-bottom: 2px;
+      }
+
+      .mobile-score-chip span {
+        font-size: 0.82rem;
+      }
+
+      .leaderboard-panel {
+        margin-top: 8px;
+        padding: 8px;
+        border-radius: 12px;
+      }
+
+      .leaderboard-head h3 {
+        font-size: 0.84rem;
+      }
+
+      .leaderboard-note,
+      .leaderboard-status {
+        font-size: 0.64rem;
+      }
+
+      .leaderboard-form input {
+        padding: 9px 10px;
+        font-size: 0.72rem;
+      }
+
+      .leaderboard-item {
+        gap: 8px;
+        padding: 8px 9px;
+      }
+
+      .leaderboard-name,
+      .leaderboard-score,
+      .leaderboard-rank {
+        font-size: 0.72rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="전국공무원노동조합 동작구지부 테트리스 게임">
+    <section class="stage-shell">
+      <div class="banner">
+        <div class="title-wrap">
+          <h1>전국공무원노동조합 동작구지부</h1>
+          <p>한글 글자 블록으로 쌓아 올리는 반응형 테트리스</p>
+        </div>
+        <div class="pill" id="statusPill">대기 중</div>
+      </div>
+
+      <div class="mobile-game-row">
+        <div class="mobile-queue-panel">
+          <strong>다음 3</strong>
+          <div class="mobile-queue-list">
+            <canvas class="mobile-queue-item" id="mobileQueue0" width="80" height="80" aria-label="다음 블록 1"></canvas>
+            <canvas class="mobile-queue-item" id="mobileQueue1" width="80" height="80" aria-label="다음 블록 2"></canvas>
+            <canvas class="mobile-queue-item" id="mobileQueue2" width="80" height="80" aria-label="다음 블록 3"></canvas>
+          </div>
+          <div class="mobile-score-chip">
+            <strong>점수</strong>
+            <span id="mobileScoreValue">0</span>
+          </div>
+          <button type="button" data-action="hold" class="secondary">재시작</button>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="gameCanvas" aria-label="게임 화면"></canvas>
+          <div class="overlay" id="overlay">
+            <div class="overlay-card">
+              <h2 id="overlayTitle">시작 준비 완료</h2>
+              <p id="overlayText">시작 버튼을 누르거나 키보드 방향키로 바로 플레이하세요. 모바일에서는 게임판 아래 터치 패널로 조작할 수 있습니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mobile-bottom-controls">
+        <div class="touch-grid">
+          <button type="button" data-action="left" class="mobile-left-arrow" aria-label="왼쪽">←</button>
+          <button type="button" data-action="rotate" class="alt mobile-rotate-alt" aria-label="회전">↻</button>
+          <button type="button" data-action="right" class="mobile-right-arrow" aria-label="오른쪽">→</button>
+          <button type="button" data-ui-action="start" class="mobile-start-inline">새 게임</button>
+          <button type="button" data-action="drop" class="ghost mobile-drop-inline" aria-label="즉시 하강">↓</button>
+          <button type="button" data-ui-action="pause" class="secondary mobile-pause-inline">일시정지</button>
+        </div>
+      </div>
+
+      <section class="leaderboard-panel" aria-label="기록 등록 및 랭킹">
+        <div class="leaderboard-head">
+          <h3>기록 등록</h3>
+          <span class="leaderboard-note" id="leaderboardMode">로컬 저장 모드</span>
+        </div>
+        <form class="leaderboard-form" id="leaderboardForm">
+          <input id="playerNameInput" type="text" maxlength="18" placeholder="이름 또는 닉네임 입력">
+          <button type="submit" class="secondary">등록</button>
+        </form>
+        <p class="leaderboard-status" id="leaderboardStatus"></p>
+        <div class="leaderboard-list" id="leaderboardList"></div>
+      </section>
+    </section>
+
+    <aside class="panel">
+      <div class="stat-grid">
+        <div class="stat-card">
+          <strong>점수</strong>
+          <span id="scoreValue">0</span>
+        </div>
+        <div class="stat-card">
+          <strong>레벨</strong>
+          <span id="levelValue">1</span>
+        </div>
+        <div class="stat-card">
+          <strong>지운 줄</strong>
+          <span id="linesValue">0</span>
+        </div>
+        <div class="stat-card">
+          <strong>최고 기록</strong>
+          <span id="bestValue">0</span>
+        </div>
+      </div>
+
+      <div class="mini-card">
+        <strong>다음 조각</strong>
+        <canvas id="nextCanvas" width="200" height="200" aria-label="다음 블록"></canvas>
+      </div>
+
+      <div class="button-row">
+        <button id="startBtn" type="button">새 게임</button>
+        <button id="pauseBtn" type="button" class="secondary">일시정지</button>
+      </div>
+
+      <div class="controls">
+        <strong>조작 방법</strong>
+        <p>키보드: `←` `→` 이동, `↑` 회전, `↓` 빠르게 내리기, `Space` 즉시 낙하, `P` 일시정지</p>
+      </div>
+
+      <div class="touch-panel">
+        <strong>터치 조작</strong>
+        <div class="touch-grid">
+          <button type="button" data-action="rotate">회전</button>
+          <button type="button" data-action="left">왼쪽</button>
+          <button type="button" data-action="down" class="secondary">하강</button>
+          <button type="button" data-action="right">오른쪽</button>
+          <button type="button" data-action="drop" class="ghost">즉시 낙하</button>
+          <button type="button" data-action="hold" class="secondary">재시작</button>
+        </div>
+      </div>
+
+      <p class="footer-note">
+        연대로 미래를 이어가는 노조 공무원노조 동작구지부
+      </p>
+    </aside>
+  </main>
+
+  <script>
+    (() => {
+      const BOARD_WIDTH = 10;
+      const BOARD_HEIGHT = 20;
+      const PREVIEW_SIZE = 4;
+      const TEXT_SOURCE = "전국공무원노동조합동작구지부동작아트레이버유니온연대로미래를이어가는노조";
+      const STORAGE_KEY = "dongjak_union_tetris_best";
+      const LEADERBOARD_STORAGE_KEY = "dongjak_union_tetris_leaderboard";
+
+      const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
+      const SUPABASE_ANON_KEY = "YOUR-ANON-KEY";
+      const SUPABASE_TABLE = "dongjak_tetris_scores";
+
+      const COLORS = {
+        I: { fill: "#4db9ee", text: "#f5fbff" },
+        O: { fill: "#7d95bf", text: "#f8fbff" },
+        T: { fill: "#173f78", text: "#f4f8ff" },
+        S: { fill: "#5a95d1", text: "#f4fbff" },
+        Z: { fill: "#b33d4f", text: "#fff5f7" },
+        J: { fill: "#0f2d5c", text: "#f2f7ff" },
+        L: { fill: "#d64f5e", text: "#fff7f8" },
+        GHOST: { fill: "rgba(19, 42, 31, 0.12)", text: "rgba(19, 42, 31, 0.35)" }
+      };
+
+      const SHAPES = {
+        I: [
+          [0, 0, 0, 0],
+          [1, 1, 1, 1],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0]
+        ],
+        O: [
+          [1, 1],
+          [1, 1]
+        ],
+        T: [
+          [0, 1, 0],
+          [1, 1, 1],
+          [0, 0, 0]
+        ],
+        S: [
+          [0, 1, 1],
+          [1, 1, 0],
+          [0, 0, 0]
+        ],
+        Z: [
+          [1, 1, 0],
+          [0, 1, 1],
+          [0, 0, 0]
+        ],
+        J: [
+          [1, 0, 0],
+          [1, 1, 1],
+          [0, 0, 0]
+        ],
+        L: [
+          [0, 0, 1],
+          [1, 1, 1],
+          [0, 0, 0]
+        ]
+      };
+
+      const SCORE_TABLE = [0, 100, 300, 500, 800];
+
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const nextCanvas = document.getElementById("nextCanvas");
+      const nextCtx = nextCanvas.getContext("2d");
+      const overlay = document.getElementById("overlay");
+      const overlayTitle = document.getElementById("overlayTitle");
+      const overlayText = document.getElementById("overlayText");
+      const statusPill = document.getElementById("statusPill");
+      const scoreValue = document.getElementById("scoreValue");
+      const mobileScoreValue = document.getElementById("mobileScoreValue");
+      const levelValue = document.getElementById("levelValue");
+      const linesValue = document.getElementById("linesValue");
+      const bestValue = document.getElementById("bestValue");
+      const mobileQueueCanvases = Array.from({ length: 3 }, (_, index) => document.getElementById(`mobileQueue${index}`));
+      const mobileQueueContexts = mobileQueueCanvases.map(canvas => canvas.getContext("2d"));
+      const startBtn = document.getElementById("startBtn");
+      const pauseBtn = document.getElementById("pauseBtn");
+      const leaderboardForm = document.getElementById("leaderboardForm");
+      const playerNameInput = document.getElementById("playerNameInput");
+      const leaderboardStatus = document.getElementById("leaderboardStatus");
+      const leaderboardList = document.getElementById("leaderboardList");
+      const leaderboardMode = document.getElementById("leaderboardMode");
+      const touchButtons = document.querySelectorAll("[data-action]");
+      const uiActionButtons = document.querySelectorAll("[data-ui-action]");
+
+      let board = [];
+      let current = null;
+      let nextQueue = [];
+      let animationId = null;
+      let lastTime = 0;
+      let dropCounter = 0;
+      let score = 0;
+      let level = 1;
+      let lines = 0;
+      let best = readBestScore();
+      let paused = true;
+      let gameOver = false;
+      let cellSize = 0;
+      let phraseIndex = 0;
+      let leaderboardEntries = [];
+
+      const isCloudEnabled = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+
+      function createBoard() {
+        return Array.from({ length: BOARD_HEIGHT }, () => Array.from({ length: BOARD_WIDTH }, () => null));
+      }
+
+      function readBestScore() {
+        try {
+          return Number(localStorage.getItem(STORAGE_KEY) || 0);
+        } catch (error) {
+          return 0;
+        }
+      }
+
+      function syncBestScore() {
+        if (score <= best) return;
+        best = score;
+        try {
+          localStorage.setItem(STORAGE_KEY, String(best));
+        } catch (error) {}
+      }
+
+      async function loadLeaderboard() {
+        if (isCloudEnabled) {
+          try {
+            const response = await fetch(
+              `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?select=name,score,created_at&order=score.desc,created_at.asc&limit=10`,
+              {
+                headers: {
+                  apikey: SUPABASE_ANON_KEY,
+                  Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+                }
+              }
+            );
+
+            if (!response.ok) throw new Error("cloud load failed");
+
+            leaderboardEntries = await response.json();
+            renderLeaderboard();
+            leaderboardMode.textContent = "온라인 랭킹 모드";
+            return;
+          } catch (error) {
+            leaderboardStatus.textContent = "온라인 랭킹 연결에 실패해 로컬 모드로 전환했습니다.";
+          }
+        }
+
+        try {
+          leaderboardEntries = JSON.parse(localStorage.getItem(LEADERBOARD_STORAGE_KEY) || "[]");
+        } catch (error) {
+          leaderboardEntries = [];
+        }
+        leaderboardMode.textContent = "로컬 저장 모드";
+        renderLeaderboard();
+      }
+
+      async function saveLeaderboardEntry(name, value) {
+        const entry = {
+          name,
+          score: value,
+          created_at: new Date().toISOString()
+        };
+
+        if (isCloudEnabled) {
+          const response = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+              Prefer: "return=minimal"
+            },
+            body: JSON.stringify(entry)
+          });
+
+          if (!response.ok) throw new Error("cloud save failed");
+
+          await loadLeaderboard();
+          return;
+        }
+
+        leaderboardEntries.push(entry);
+        leaderboardEntries.sort((a, b) => b.score - a.score || a.created_at.localeCompare(b.created_at));
+        leaderboardEntries = leaderboardEntries.slice(0, 10);
+        localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(leaderboardEntries));
+        renderLeaderboard();
+      }
+
+      function renderLeaderboard() {
+        leaderboardList.innerHTML = "";
+
+        if (!leaderboardEntries.length) {
+          const empty = document.createElement("div");
+          empty.className = "leaderboard-item";
+          empty.innerHTML = '<span class="leaderboard-rank">-</span><span class="leaderboard-name">아직 등록된 기록이 없습니다.</span><span class="leaderboard-score">0</span>';
+          leaderboardList.appendChild(empty);
+          return;
+        }
+
+        leaderboardEntries.forEach((entry, index) => {
+          const item = document.createElement("div");
+          item.className = "leaderboard-item";
+          const champion = index === 0 ? '<span class="leaderboard-badge">👑 Champion</span>' : "";
+          item.innerHTML = `
+            <span class="leaderboard-rank">${index + 1}</span>
+            <span class="leaderboard-name">${escapeHtml(entry.name)}${champion}</span>
+            <span class="leaderboard-score">${Number(entry.score || 0).toLocaleString("ko-KR")}</span>
+          `;
+          leaderboardList.appendChild(item);
+        });
+      }
+
+      function escapeHtml(text) {
+        return String(text)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      }
+
+      function cloneMatrix(matrix) {
+        return matrix.map(row => [...row]);
+      }
+
+      function rotateMatrix(matrix) {
+        return matrix[0].map((_, x) => matrix.map(row => row[x]).reverse());
+      }
+
+      function createPiece(type) {
+        const matrix = cloneMatrix(SHAPES[type]);
+        const letters = [];
+        const cells = matrix.flat().filter(Boolean).length;
+
+        for (let i = 0; i < cells; i += 1) {
+          letters.push(TEXT_SOURCE[(phraseIndex + i) % TEXT_SOURCE.length]);
+        }
+
+        phraseIndex = (phraseIndex + cells) % TEXT_SOURCE.length;
+
+        return {
+          type,
+          matrix,
+          letters,
+          x: Math.floor((BOARD_WIDTH - matrix[0].length) / 2),
+          y: -getTopPadding(matrix)
+        };
+      }
+
+      function getTopPadding(matrix) {
+        for (let y = 0; y < matrix.length; y += 1) {
+          if (matrix[y].some(Boolean)) return y;
+        }
+        return 0;
+      }
+
+      function randomType() {
+        const keys = Object.keys(SHAPES);
+        return keys[Math.floor(Math.random() * keys.length)];
+      }
+
+      function fillNextQueue() {
+        while (nextQueue.length < 3) {
+          nextQueue.push(createPiece(randomType()));
+        }
+      }
+
+      function spawnPiece() {
+        fillNextQueue();
+        current = nextQueue.shift() || createPiece(randomType());
+        fillNextQueue();
+        current.x = Math.floor((BOARD_WIDTH - current.matrix[0].length) / 2);
+        current.y = -getTopPadding(current.matrix);
+
+        if (collides(board, current)) endGame();
+      }
+
+      function collides(targetBoard, piece) {
+        for (let y = 0; y < piece.matrix.length; y += 1) {
+          for (let x = 0; x < piece.matrix[y].length; x += 1) {
+            if (!piece.matrix[y][x]) continue;
+
+            const boardX = piece.x + x;
+            const boardY = piece.y + y;
+
+            if (boardX < 0 || boardX >= BOARD_WIDTH || boardY >= BOARD_HEIGHT) return true;
+            if (boardY >= 0 && targetBoard[boardY][boardX]) return true;
+          }
+        }
+        return false;
+      }
+
+      function mergePiece() {
+        let letterIndex = 0;
+
+        for (let y = 0; y < current.matrix.length; y += 1) {
+          for (let x = 0; x < current.matrix[y].length; x += 1) {
+            if (!current.matrix[y][x]) continue;
+
+            const boardY = current.y + y;
+            const boardX = current.x + x;
+            const letter = current.letters[letterIndex];
+            letterIndex += 1;
+
+            if (boardY >= 0) {
+              board[boardY][boardX] = { type: current.type, letter };
+            }
+          }
+        }
+      }
+
+      function clearLines() {
+        let cleared = 0;
+
+        for (let y = BOARD_HEIGHT - 1; y >= 0; y -= 1) {
+          if (board[y].every(Boolean)) {
+            board.splice(y, 1);
+            board.unshift(Array.from({ length: BOARD_WIDTH }, () => null));
+            cleared += 1;
+            y += 1;
+          }
+        }
+
+        if (cleared > 0) {
+          lines += cleared;
+          level = Math.floor(lines / 10) + 1;
+          score += (SCORE_TABLE[cleared] || 0) * level;
+          syncBestScore();
+        }
+      }
+
+      function getDropInterval() {
+        return Math.max(120, 900 - (level - 1) * 70);
+      }
+
+      function movePiece(offset) {
+        current.x += offset;
+        if (collides(board, current)) current.x -= offset;
+      }
+
+      function softDrop() {
+        current.y += 1;
+        if (collides(board, current)) {
+          current.y -= 1;
+          lockPiece();
+          return;
+        }
+        score += 1;
+        syncBestScore();
+      }
+
+      function hardDrop() {
+        let distance = 0;
+        while (!collides(board, { ...current, y: current.y + 1 })) {
+          current.y += 1;
+          distance += 1;
+        }
+        score += distance * 2;
+        syncBestScore();
+        lockPiece();
+      }
+
+      function lockPiece() {
+        mergePiece();
+        clearLines();
+        spawnPiece();
+        updateHud();
+      }
+
+      function rotatePiece() {
+        const rotated = rotateMatrix(current.matrix);
+        const previousMatrix = current.matrix;
+        const previousX = current.x;
+        const kicks = [0, -1, 1, -2, 2];
+
+        current.matrix = rotated;
+        for (const kick of kicks) {
+          current.x = previousX + kick;
+          if (!collides(board, current)) return;
+        }
+
+        current.matrix = previousMatrix;
+        current.x = previousX;
+      }
+
+      function endGame() {
+        paused = true;
+        gameOver = true;
+        updateStatus("게임 종료");
+        showOverlay("게임 종료", "새 게임 버튼을 눌러 다시 시작하세요. 최고 기록은 이 브라우저에 저장됩니다.");
+      }
+
+      function togglePause(forceValue) {
+        if (gameOver && forceValue !== false) return;
+
+        paused = typeof forceValue === "boolean" ? forceValue : !paused;
+        updateStatus(paused ? "일시정지" : "플레이 중");
+
+        if (paused) {
+          showOverlay("일시정지", "다시 시작하려면 일시정지 버튼 또는 `P` 키를 눌러 주세요.");
+        } else {
+          hideOverlay();
+          lastTime = performance.now();
+        }
+      }
+
+      function showOverlay(title, text) {
+        overlayTitle.textContent = title;
+        overlayText.textContent = text;
+        overlay.classList.remove("hidden");
+      }
+
+      function hideOverlay() {
+        overlay.classList.add("hidden");
+      }
+
+      function updateStatus(text) {
+        statusPill.textContent = text;
+      }
+
+      function updateHud() {
+        scoreValue.textContent = score.toLocaleString("ko-KR");
+        mobileScoreValue.textContent = score.toLocaleString("ko-KR");
+        levelValue.textContent = String(level);
+        linesValue.textContent = String(lines);
+        bestValue.textContent = best.toLocaleString("ko-KR");
+        drawNextPiece();
+      }
+
+      function resetGame() {
+        board = createBoard();
+        score = 0;
+        level = 1;
+        lines = 0;
+        gameOver = false;
+        paused = false;
+        phraseIndex = 0;
+        nextQueue = [];
+        fillNextQueue();
+        spawnPiece();
+        updateHud();
+        updateStatus("플레이 중");
+        hideOverlay();
+        lastTime = performance.now();
+        dropCounter = 0;
+      }
+
+      function drawCell(context, x, y, size, type, letter, ghost = false) {
+        const palette = ghost ? COLORS.GHOST : COLORS[type];
+        const radius = Math.max(6, size * 0.2);
+
+        context.fillStyle = palette.fill;
+        roundRect(context, x + 1.5, y + 1.5, size - 3, size - 3, radius);
+        context.fill();
+
+        context.strokeStyle = ghost ? "rgba(19, 42, 31, 0.18)" : "rgba(255, 255, 255, 0.28)";
+        context.lineWidth = 1;
+        context.stroke();
+
+        context.fillStyle = palette.text;
+        context.font = `700 ${Math.max(12, size * 0.42)}px Pretendard, Apple SD Gothic Neo, sans-serif`;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(letter, x + size / 2, y + size / 2 + size * 0.03);
+      }
+
+      function roundRect(context, x, y, width, height, radius) {
+        context.beginPath();
+        context.moveTo(x + radius, y);
+        context.arcTo(x + width, y, x + width, y + height, radius);
+        context.arcTo(x + width, y + height, x, y + height, radius);
+        context.arcTo(x, y + height, x, y, radius);
+        context.arcTo(x, y, x + width, y, radius);
+        context.closePath();
+      }
+
+      function drawBoard() {
+        const dpr = window.devicePixelRatio || 1;
+        const bounds = canvas.getBoundingClientRect();
+
+        canvas.width = Math.floor(bounds.width * dpr);
+        canvas.height = Math.floor(bounds.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, bounds.width, bounds.height);
+
+        cellSize = Math.min(bounds.width / BOARD_WIDTH, bounds.height / BOARD_HEIGHT);
+        const boardPixelWidth = cellSize * BOARD_WIDTH;
+        const boardPixelHeight = cellSize * BOARD_HEIGHT;
+        const offsetX = (bounds.width - boardPixelWidth) / 2;
+        const offsetY = (bounds.height - boardPixelHeight) / 2;
+
+        drawBackdrop(bounds.width, bounds.height, offsetX, offsetY, boardPixelWidth, boardPixelHeight);
+
+        for (let y = 0; y < BOARD_HEIGHT; y += 1) {
+          for (let x = 0; x < BOARD_WIDTH; x += 1) {
+            const cell = board[y][x];
+            if (!cell) continue;
+            drawCell(ctx, offsetX + x * cellSize, offsetY + y * cellSize, cellSize, cell.type, cell.letter);
+          }
+        }
+
+        if (current) {
+          drawGhost(offsetX, offsetY);
+
+          let letterIndex = 0;
+          for (let y = 0; y < current.matrix.length; y += 1) {
+            for (let x = 0; x < current.matrix[y].length; x += 1) {
+              if (!current.matrix[y][x]) continue;
+
+              const drawY = current.y + y;
+              const drawX = current.x + x;
+              const letter = current.letters[letterIndex];
+              letterIndex += 1;
+
+              if (drawY >= 0) {
+                drawCell(ctx, offsetX + drawX * cellSize, offsetY + drawY * cellSize, cellSize, current.type, letter);
+              }
+            }
+          }
+        }
+      }
+
+      function drawBackdrop(width, height, offsetX, offsetY, boardPixelWidth, boardPixelHeight) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+        roundRect(ctx, offsetX - 10, offsetY - 10, boardPixelWidth + 20, boardPixelHeight + 20, 24);
+        ctx.fill();
+
+        for (let x = 0; x <= BOARD_WIDTH; x += 1) {
+          ctx.strokeStyle = "rgba(19, 42, 31, 0.08)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(offsetX + x * cellSize, offsetY);
+          ctx.lineTo(offsetX + x * cellSize, offsetY + boardPixelHeight);
+          ctx.stroke();
+        }
+
+        for (let y = 0; y <= BOARD_HEIGHT; y += 1) {
+          ctx.beginPath();
+          ctx.moveTo(offsetX, offsetY + y * cellSize);
+          ctx.lineTo(offsetX + boardPixelWidth, offsetY + y * cellSize);
+          ctx.stroke();
+        }
+      }
+
+      function drawGhost(offsetX, offsetY) {
+        const ghost = { ...current, y: current.y };
+
+        while (!collides(board, { ...ghost, y: ghost.y + 1 })) {
+          ghost.y += 1;
+        }
+
+        let letterIndex = 0;
+        for (let y = 0; y < ghost.matrix.length; y += 1) {
+          for (let x = 0; x < ghost.matrix[y].length; x += 1) {
+            if (!ghost.matrix[y][x]) continue;
+            const drawY = ghost.y + y;
+            const drawX = ghost.x + x;
+            const letter = ghost.letters[letterIndex];
+            letterIndex += 1;
+
+            if (drawY >= 0) {
+              drawCell(ctx, offsetX + drawX * cellSize, offsetY + drawY * cellSize, cellSize, current.type, letter, true);
+            }
+          }
+        }
+      }
+
+      function drawNextPiece() {
+        drawPreviewCanvas(nextCanvas, nextCtx, nextQueue[0], false);
+        mobileQueueCanvases.forEach((canvas, index) => {
+          drawPreviewCanvas(canvas, mobileQueueContexts[index], nextQueue[index], true);
+        });
+      }
+
+      function drawPreviewCanvas(targetCanvas, targetContext, piece, compact) {
+        const dpr = window.devicePixelRatio || 1;
+        const bounds = targetCanvas.getBoundingClientRect();
+        targetCanvas.width = Math.floor(bounds.width * dpr);
+        targetCanvas.height = Math.floor(bounds.height * dpr);
+        targetContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+        targetContext.clearRect(0, 0, bounds.width, bounds.height);
+
+        if (!piece) return;
+
+        const size = Math.min(bounds.width, bounds.height) / PREVIEW_SIZE;
+        const matrix = piece.matrix;
+        const startX = (bounds.width - matrix[0].length * size) / 2;
+        const startY = (bounds.height - matrix.length * size) / 2;
+        let letterIndex = 0;
+
+        for (let y = 0; y < matrix.length; y += 1) {
+          for (let x = 0; x < matrix[y].length; x += 1) {
+            if (!matrix[y][x]) continue;
+
+            const letter = piece.letters[letterIndex];
+            letterIndex += 1;
+            if (compact) {
+              drawMiniCell(targetContext, startX + x * size, startY + y * size, size, piece.type);
+            } else {
+              drawCell(targetContext, startX + x * size, startY + y * size, size, piece.type, letter);
+            }
+          }
+        }
+      }
+
+      function drawMiniCell(context, x, y, size, type) {
+        const radius = Math.max(4, size * 0.18);
+        context.fillStyle = COLORS[type].fill;
+        roundRect(context, x + 1, y + 1, size - 2, size - 2, radius);
+        context.fill();
+        context.strokeStyle = "rgba(255, 255, 255, 0.2)";
+        context.lineWidth = 1;
+        context.stroke();
+      }
+
+      function update(time = 0) {
+        if (!lastTime) lastTime = time;
+
+        const delta = time - lastTime;
+        lastTime = time;
+
+        if (!paused && !gameOver) {
+          dropCounter += delta;
+          if (dropCounter >= getDropInterval()) {
+            current.y += 1;
+            if (collides(board, current)) {
+              current.y -= 1;
+              lockPiece();
+            }
+            dropCounter = 0;
+            updateHud();
+          }
+        }
+
+        drawBoard();
+        animationId = requestAnimationFrame(update);
+      }
+
+      function handleAction(action) {
+        if (action === "hold") {
+          resetGame();
+          return;
+        }
+
+        if (paused || gameOver) return;
+
+        switch (action) {
+          case "left":
+            movePiece(-1);
+            break;
+          case "right":
+            movePiece(1);
+            break;
+          case "down":
+            softDrop();
+            break;
+          case "drop":
+            hardDrop();
+            break;
+          case "rotate":
+            rotatePiece();
+            break;
+          default:
+            break;
+        }
+
+        updateHud();
+      }
+
+      window.addEventListener("keydown", event => {
+        const key = event.key;
+
+        if (["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", " ", "p", "P"].includes(key)) {
+          event.preventDefault();
+        }
+
+        if ((key === "p" || key === "P") && !gameOver) {
+          togglePause();
+          return;
+        }
+
+        if (paused || gameOver) return;
+
+        if (key === "ArrowLeft") movePiece(-1);
+        else if (key === "ArrowRight") movePiece(1);
+        else if (key === "ArrowUp") rotatePiece();
+        else if (key === "ArrowDown") hardDrop();
+        else if (key === " ") hardDrop();
+
+        updateHud();
+      });
+
+      startBtn.addEventListener("click", resetGame);
+
+      pauseBtn.addEventListener("click", () => {
+        if (!current || gameOver) return;
+        togglePause();
+      });
+
+      touchButtons.forEach(button => {
+        const action = button.dataset.action;
+        button.addEventListener("click", () => handleAction(action));
+      });
+
+      uiActionButtons.forEach(button => {
+        const action = button.dataset.uiAction;
+        button.addEventListener("click", () => {
+          if (action === "start") {
+            resetGame();
+            return;
+          }
+
+          if (action === "pause") {
+            if (!current || gameOver) return;
+            togglePause();
+          }
+        });
+      });
+
+      leaderboardForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const name = playerNameInput.value.trim();
+
+        if (!name) {
+          leaderboardStatus.textContent = "이름 또는 닉네임을 입력해 주세요.";
+          return;
+        }
+
+        if (score <= 0) {
+          leaderboardStatus.textContent = "점수가 1점 이상일 때 기록을 등록할 수 있습니다.";
+          return;
+        }
+
+        leaderboardStatus.textContent = "기록을 등록하는 중입니다...";
+
+        try {
+          await saveLeaderboardEntry(name, score);
+          leaderboardStatus.textContent = "기록이 등록되었습니다.";
+          playerNameInput.value = "";
+        } catch (error) {
+          leaderboardStatus.textContent = "기록 등록에 실패했습니다. Supabase 설정을 확인해 주세요.";
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        drawBoard();
+        drawNextPiece();
+      });
+
+      bestValue.textContent = best.toLocaleString("ko-KR");
+      mobileScoreValue.textContent = score.toLocaleString("ko-KR");
+      board = createBoard();
+      nextQueue = [];
+      fillNextQueue();
+      showOverlay("시작 준비 완료", "새 게임 버튼을 누르거나 재시작 버튼으로 바로 시작할 수 있습니다.");
+      updateStatus("대기 중");
+      updateHud();
+      drawBoard();
+      loadLeaderboard();
+      animationId = requestAnimationFrame(update);
+
+      window.addEventListener("beforeunload", () => {
+        if (animationId) cancelAnimationFrame(animationId);
+      });
+    })();
+  </script>
+</body>
+</html>
